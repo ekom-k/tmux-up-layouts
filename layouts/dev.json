@@ -1,0 +1,5 @@
+[
+  {"name": "edit", "command": "nvim"},
+  {"name": "shell", "command": ""},
+  {"name": "logs", "command": "tail -f ./tmp/dev.log"}
+]
