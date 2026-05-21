@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# tmux-up: bootstrap a tmux session from a versioned layout file.
+set -eu
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+# shellcheck source=../lib/layouts.sh
+. "${ROOT_DIR}/lib/layouts.sh"
+
+PROG="tmux-up"
+DEFAULT_LAYOUT="dev"
+DEFAULT_SESSION="work"
+
+usage() {
+  cat <<'EOF'
+usage: bin/tmux-up [options]
+
+  -l, --layout NAME     layout to load (default: dev)
+  -s, --session NAME    tmux session name (default: work)
+  -n, --dry-run         print commands instead of running tmux
+      --list            list available layouts and exit
+  -h, --help            show this help
+EOF
+}
+
+log() {
+  printf '%s: %s\n' "$PROG" "$*" >&2
+}
+
+fail() {
+  log "$*"
+  exit 2
+}
+
+check_name() {
+  local label="$1" value="$2"
+  case "$value" in
+    ''|*[!a-z0-9_-]*) fail "invalid ${label}: ${value}" ;;
+  esac
+}
+
+layout="$DEFAULT_LAYOUT"
+session="$DEFAULT_SESSION"
+dry_run=0
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -l|--layout)
+      [ "$#" -ge 2 ] || fail "missing value for $1"
+      layout="$2"
+      shift 2
+      ;;
+    -s|--session)
+      [ "$#" -ge 2 ] || fail "missing value for $1"
+      session="$2"
+      shift 2
+      ;;
+    -n|--dry-run)
+      dry_run=1
+      shift
+      ;;
+    --list)
+      list_layouts
+      exit 0
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      fail "unknown option: $1"
+      ;;
+  esac
+done
+
+check_name "layout" "$layout"
+check_name "session" "$session"
+layout_exists "$layout" || fail "unknown layout: ${layout}"
+
+windows="$(layout_windows "$layout")"
+[ -n "$windows" ] || fail "layout has no windows: ${layout}"
+
+run() {
+  if [ "$dry_run" -eq 1 ]; then
+    printf '%s\n' "$*"
+  else
+    "$@"
+  fi
+}
+
+if [ "$dry_run" -eq 0 ] && ! command -v tmux >/dev/null 2>&1; then
+  fail "tmux not found in PATH"
+fi
+
+first_name=""
+first_command=""
+count=0
+
+while IFS="$(printf '\t')" read -r name command; do
+  [ -n "$name" ] || continue
+  count=$((count + 1))
+  if [ "$count" -eq 1 ]; then
+    first_name="$name"
+    first_command="$command"
+  fi
+done <<EOF
+$windows
+EOF
+
+if [ -n "$first_command" ]; then
+  run tmux new-session -d -s "$session" -n "$first_name" "$first_command"
+else
+  run tmux new-session -d -s "$session" -n "$first_name"
+fi
+
+skipped=0
+while IFS="$(printf '\t')" read -r name command; do
+  [ -n "$name" ] || continue
+  if [ "$skipped" -eq 0 ]; then
+    skipped=1
+    continue
+  fi
+  if [ -n "$command" ]; then
+    run tmux new-window -t "${session}:" -n "$name" "$command"
+  else
+    run tmux new-window -t "${session}:" -n "$name"
+  fi
+done <<EOF
+$windows
+EOF
+
+run tmux attach-session -t "$session"
