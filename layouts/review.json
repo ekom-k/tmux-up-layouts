@@ -1,0 +1,5 @@
+[
+  {"name": "diff", "command": "git diff --stat"},
+  {"name": "tests", "command": ""},
+  {"name": "notes", "command": ""}
+]
