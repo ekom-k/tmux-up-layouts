@@ -42,6 +42,9 @@ check "dry run adds the logs window" contains "$out" "new-window -t work: -n log
 out="$(run_dry --layout review --session pr)"
 check "review layout starts with diff" contains "$out" "new-session -d -s pr -n diff"
 
+out="$(run_dry --help)"
+check "help mentions the layout flag" contains "$out" "--layout"
+
 "${ROOT_DIR}/bin/tmux-up" --layout missing --dry-run >/dev/null 2>&1
 status=$?
 check "unknown layout exits 2" [ "$status" -eq 2 ]
