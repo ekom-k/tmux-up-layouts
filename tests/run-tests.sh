@@ -38,6 +38,7 @@ check "list includes review" contains "$out" "review"
 out="$(run_dry --layout dev --session work)"
 check "dry run creates the session" contains "$out" "new-session -d -s work -n edit"
 check "dry run adds the logs window" contains "$out" "new-window -t work: -n logs"
+check "dry run ends with attach" contains "$out" "attach-session -t work"
 
 out="$(run_dry --layout review --session pr)"
 check "review layout starts with diff" contains "$out" "new-session -d -s pr -n diff"
